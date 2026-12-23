@@ -1,0 +1,1176 @@
+{
+  "title": "示例：修复后的虚构售后工单系统闭合地铁图",
+  "subtitle": "补齐 emits 白名单、入池桥接与晋升触发后：对应断口变为可达实线，接线检查全绿。",
+  "width": 1700,
+  "height": 1120,
+  "lines": [
+    {
+      "id": "l1",
+      "num": "1号线",
+      "name": "工单受理与分派线",
+      "color": "#2563eb",
+      "desc": "定时同步工单 → 待分配工单库 → 诊断分派 → 事件总线（白名单放行）→ 处理中队列。",
+      "badge": [
+        64,
+        140
+      ]
+    },
+    {
+      "id": "l2",
+      "num": "2号线",
+      "name": "方案提案与入池晋升线",
+      "color": "#0f9d76",
+      "desc": "周期方案提案 → 提案草稿库 → ✕缺失入池桥 → 优先候选池 → ✕晋升正式优先池。",
+      "badge": [
+        64,
+        420
+      ]
+    },
+    {
+      "id": "l3",
+      "num": "3号线",
+      "name": "通知与用户回执线",
+      "color": "#0d9488",
+      "desc": "处理结果 → 通知队列 → 回执投递；旁支标出探活脚本只查进程不查连接失败的盲区。",
+      "badge": [
+        64,
+        790
+      ]
+    },
+    {
+      "id": "l4",
+      "num": "4号线",
+      "name": "周期复盘与优先池裁决线",
+      "color": "#7c3aed",
+      "desc": "周底稿 → 各角色周复盘 → 收口写池：因规则回执 emits 白名单为空，事件在总线闸口全部被拦截。",
+      "badge": [
+        475,
+        128
+      ]
+    },
+    {
+      "id": "l5",
+      "num": "5号线",
+      "name": "异常巡检与补料总线",
+      "color": "#64748b",
+      "desc": "定时巡检 → 缺口合并 → 事件总线（放行）→ 补料执行 → 假核销闸 → 琥珀空转回流环。",
+      "badge": [
+        140,
+        932
+      ]
+    }
+  ],
+  "hubs": [
+    {
+      "id": "hub_inbox",
+      "x": 230,
+      "y": 160,
+      "shape": "perm",
+      "status": "ok",
+      "name": "待分配工单库",
+      "sub": "● tickets/inbox",
+      "lines": [
+        "l1"
+      ],
+      "desc": "定时同步落盘的未处理工单库，受理分派从这里读取。",
+      "lx": 230,
+      "ly": 202,
+      "anchor": "middle"
+    },
+    {
+      "id": "hub_bus",
+      "x": 600,
+      "y1": 240,
+      "y2": 310,
+      "shape": "capsule",
+      "status": "unreachable",
+      "name": "事件总线 · emits 闸口",
+      "sub": "⇄ 白名单放行才进总线",
+      "lines": [
+        "l1",
+        "l4",
+        "l5"
+      ],
+      "desc": "模拟 emits 白名单闸口语义：回执事件不在规则 emits.types 里就直接丢弃且任务状态仍为 done。上方紫线全部撞在闸口外。",
+      "lx": 578,
+      "ly": 278,
+      "anchor": "end"
+    },
+    {
+      "id": "hub_draft",
+      "x": 360,
+      "y": 580,
+      "shape": "perm",
+      "status": "partial",
+      "name": "提案草稿库",
+      "sub": "● proposals/",
+      "lines": [
+        "l2"
+      ],
+      "desc": "方案提案与修订记录库。库本身有写入，但没有代码把池外合格提案写入优先候选池。",
+      "lx": 360,
+      "ly": 622,
+      "anchor": "middle"
+    },
+    {
+      "id": "hub_pool",
+      "x": 1080,
+      "y": 520,
+      "shape": "perm",
+      "status": "partial",
+      "name": "优先候选池库",
+      "sub": "● priority_pool",
+      "lines": [
+        "l2",
+        "l4"
+      ],
+      "desc": "优先处理候选池。当前内容全部来自初始导入；新提案或周期裁决都无法自动写入。",
+      "lx": 1110,
+      "ly": 520,
+      "anchor": "start"
+    },
+    {
+      "id": "hub_notify",
+      "x": 280,
+      "y": 780,
+      "shape": "perm",
+      "status": "ok",
+      "name": "通知队列库",
+      "sub": "● outbox/",
+      "lines": [
+        "l3"
+      ],
+      "desc": "待投递的用户通知与回执消息队列。",
+      "lx": 280,
+      "ly": 822,
+      "anchor": "middle"
+    }
+  ],
+  "stations": [
+    {
+      "id": "s_sync",
+      "x": 120.8,
+      "y": 160.0,
+      "title": "08:00 工单同步",
+      "sub": "定时脚本",
+      "line": "l1",
+      "status": "ok",
+      "shape": "ring",
+      "d": {
+        "from": "每天 08:00 定时任务",
+        "who": "无模型同步脚本",
+        "produce": "写待分配工单库，并尝试回执发 ticket.info.requested",
+        "consume": "下游诊断分派；资料补全请求",
+        "verdict": "主路通，补全请求分支断",
+        "evidence": "示例规则 script_events 含 ticket.info.requested，但 emits 为空"
+      },
+      "lx": 120.8,
+      "ly": 196.0,
+      "anchor": "middle"
+    },
+    {
+      "id": "s_info",
+      "x": 270.0,
+      "y": 80.0,
+      "title": "资料补全请求",
+      "sub": "info.requested",
+      "line": "l1",
+      "status": "ok",
+      "shape": "ring",
+      "d": {
+        "from": "工单同步脚本回执",
+        "who": "本应交给资料补全角色",
+        "produce": "ticket.info.requested",
+        "consume": "资料补全监听规则（也因无放行生产者而收不到）",
+        "verdict": "双重断：白名单拦截且有效生产者缺失",
+        "evidence": "check_wiring.py 同时报 allowlist_violations 与 no_producer"
+      },
+      "lx": 270.0,
+      "ly": 116.0,
+      "anchor": "middle"
+    },
+    {
+      "id": "s_diag",
+      "x": 451.5,
+      "y": 250.0,
+      "title": "诊断分派",
+      "sub": "ticket.diagnosed",
+      "line": "l1",
+      "status": "ok",
+      "shape": "ring",
+      "d": {
+        "from": "待分配工单库读取工单",
+        "who": "诊断角色",
+        "produce": "回执 ticket.diagnosed",
+        "consume": "事件总线",
+        "verdict": "白名单放行，自动可达",
+        "evidence": "规则 emits 含 ticket.diagnosed"
+      },
+      "lx": 425.5,
+      "ly": 246.0,
+      "anchor": "end"
+    },
+    {
+      "id": "s_queue",
+      "x": 1032.0,
+      "y": 340.0,
+      "title": "处理中队列",
+      "sub": "终站 · 每日到达",
+      "line": "l1",
+      "status": "ok",
+      "shape": "terminal",
+      "d": {
+        "from": "分派汇聚后的队列",
+        "who": "处理角色",
+        "produce": "处理状态落盘",
+        "consume": "完成结果与通知",
+        "verdict": "自动可达终站",
+        "evidence": "实线直通，无断口"
+      },
+      "lx": 1032.0,
+      "ly": 376.0,
+      "anchor": "middle"
+    },
+    {
+      "id": "s_prop",
+      "x": 191.0,
+      "y": 420.0,
+      "title": "周一提案",
+      "sub": "提案角色",
+      "line": "l2",
+      "status": "ok",
+      "shape": "ring",
+      "d": null,
+      "lx": 191.0,
+      "ly": 456.0,
+      "anchor": "middle"
+    },
+    {
+      "id": "s_rev",
+      "x": 360.0,
+      "y": 500.0,
+      "title": "周中修订评审",
+      "sub": "只改草稿状态",
+      "line": "l2",
+      "status": "partial",
+      "shape": "ring",
+      "d": null,
+      "lx": 360.0,
+      "ly": 536.0,
+      "anchor": "middle"
+    },
+    {
+      "id": "s_bridge",
+      "x": 702.0,
+      "y": 548.0,
+      "title": "确定性入池桥",
+      "sub": "已接通幂等写入",
+      "line": "l2",
+      "status": "ok",
+      "shape": "ring",
+      "d": {
+        "from": "提案草稿库中合格的新提案",
+        "who": "缺失：无代码写优先候选池",
+        "produce": "本应写池 layer 记录",
+        "consume": "优先候选池库",
+        "verdict": "结构性缺桥：唯一写入口靠周报手抄",
+        "evidence": "池内记录来源全部是 init"
+      },
+      "lx": 755,
+      "ly": 496,
+      "anchor": "middle"
+    },
+    {
+      "id": "s_fill",
+      "x": 1014.0,
+      "y": 586.0,
+      "title": "缺料补齐站",
+      "sub": "部分交付也过",
+      "line": "l2",
+      "status": "partial",
+      "shape": "ring",
+      "d": null,
+      "lx": 990.0,
+      "ly": 590.0,
+      "anchor": "end"
+    },
+    {
+      "id": "s_promo",
+      "x": 1295.0,
+      "y": 415.0,
+      "title": "晋升表决",
+      "sub": "日常无触发",
+      "line": "l2",
+      "status": "ok",
+      "shape": "ring",
+      "d": null,
+      "lx": 1295,
+      "ly": 452,
+      "anchor": "middle"
+    },
+    {
+      "id": "s_l1goal",
+      "x": 1393.0,
+      "y": 401.0,
+      "title": "正式优先池",
+      "sub": "终站 · 自动不可达",
+      "line": "l2",
+      "status": "ok",
+      "shape": "terminal",
+      "d": {
+        "from": "候选池晋升校验",
+        "who": "主管/规则",
+        "produce": "正式池记录",
+        "consume": "下游执行",
+        "verdict": "日常无触发且上游断链，自动源到不了",
+        "evidence": "check_wiring.py 报 unreachable_targets"
+      },
+      "lx": 1393,
+      "ly": 368,
+      "anchor": "middle"
+    },
+    {
+      "id": "s_nstart",
+      "x": 128.0,
+      "y": 790.0,
+      "title": "处理完成结果",
+      "sub": "落盘触发",
+      "line": "l3",
+      "status": "ok",
+      "shape": "ring",
+      "d": null,
+      "lx": 128.0,
+      "ly": 826.0,
+      "anchor": "middle"
+    },
+    {
+      "id": "s_send",
+      "x": 520.0,
+      "y": 790.0,
+      "title": "回执投递",
+      "sub": "通知发送",
+      "line": "l3",
+      "status": "ok",
+      "shape": "ring",
+      "d": null,
+      "lx": 520.0,
+      "ly": 826.0,
+      "anchor": "middle"
+    },
+    {
+      "id": "s_guard",
+      "x": 520.0,
+      "y": 690.0,
+      "title": "守护探活脚本",
+      "sub": "漏查断连日志",
+      "line": "l3",
+      "status": "partial",
+      "shape": "ring",
+      "d": {
+        "from": "每5分钟探活入站进程",
+        "who": "守护脚本",
+        "produce": "只看进程存活",
+        "consume": "异常重启",
+        "verdict": "进程驻留但连接失败时会误报健康",
+        "evidence": "模式 P08"
+      },
+      "lx": 520.0,
+      "ly": 726.0,
+      "anchor": "middle"
+    },
+    {
+      "id": "s_nend",
+      "x": 760.0,
+      "y": 823.0,
+      "title": "用户收到回执",
+      "sub": "终站",
+      "line": "l3",
+      "status": "ok",
+      "shape": "terminal",
+      "d": null,
+      "lx": 742,
+      "ly": 826,
+      "anchor": "end"
+    },
+    {
+      "id": "s_wk0",
+      "x": 505.0,
+      "y": 154.5,
+      "title": "周日08:00底稿",
+      "sub": "packet 脚本",
+      "line": "l4",
+      "status": "partial",
+      "shape": "ring",
+      "d": {
+        "from": "周定时任务",
+        "who": "底稿脚本",
+        "produce": "回执 weekly.packet.ready",
+        "consume": "角色甲复盘规则",
+        "verdict": "脚本会跑，事件被 emits 闸口丢弃",
+        "evidence": "规则 emits 为 []"
+      },
+      "lx": 505.0,
+      "ly": 190.5,
+      "anchor": "middle"
+    },
+    {
+      "id": "s_wk1",
+      "x": 745.0,
+      "y": 201.2,
+      "title": "角色甲复盘",
+      "sub": "周复盘规则",
+      "line": "l4",
+      "status": "ok",
+      "shape": "ring",
+      "d": null,
+      "lx": 745.0,
+      "ly": 237.2,
+      "anchor": "middle"
+    },
+    {
+      "id": "s_wk2",
+      "x": 880.0,
+      "y": 145.0,
+      "title": "主管裁决",
+      "sub": "周复盘规则",
+      "line": "l4",
+      "status": "ok",
+      "shape": "ring",
+      "d": null,
+      "lx": 880.0,
+      "ly": 181.0,
+      "anchor": "middle"
+    },
+    {
+      "id": "s_wk3",
+      "x": 1158.5,
+      "y": 110.0,
+      "title": "收口准备",
+      "sub": "未达收口",
+      "line": "l4",
+      "status": "ok",
+      "shape": "ring",
+      "d": null,
+      "lx": 1158.5,
+      "ly": 146.0,
+      "anchor": "middle"
+    },
+    {
+      "id": "s_wkclose",
+      "x": 1230.0,
+      "y": 160.0,
+      "title": "收口写池脚本",
+      "sub": "唯一入池口",
+      "line": "l4",
+      "status": "ok",
+      "shape": "ring",
+      "d": {
+        "from": "应监听周评完成事件",
+        "who": "收口写池脚本",
+        "produce": "写池 + 返工事件",
+        "consume": "候选池库",
+        "verdict": "上游断，且自身 emits 也为空",
+        "evidence": "Hub 自动运行 0 次"
+      },
+      "lx": 1230.0,
+      "ly": 196.0,
+      "anchor": "middle"
+    },
+    {
+      "id": "s_wkgoal",
+      "x": 1209.2,
+      "y": 458.8,
+      "title": "周评写池落地",
+      "sub": "不可达",
+      "line": "l4",
+      "status": "ok",
+      "shape": "terminal",
+      "d": null,
+      "lx": 1205,
+      "ly": 462,
+      "anchor": "start"
+    },
+    {
+      "id": "s_g0",
+      "x": 232.0,
+      "y": 960.0,
+      "title": "30分异常巡检",
+      "sub": "巡检脚本",
+      "line": "l5",
+      "status": "ok",
+      "shape": "ring",
+      "d": null,
+      "lx": 232.0,
+      "ly": 996.0,
+      "anchor": "middle"
+    },
+    {
+      "id": "s_gmanual",
+      "x": 70.0,
+      "y": 1030.0,
+      "title": "池缺口/manual项",
+      "sub": "只观察不派",
+      "line": "l5",
+      "status": "unreachable",
+      "shape": "ring",
+      "d": {
+        "from": "缺口统计与人工说明项",
+        "who": "巡检过滤规则",
+        "produce": "info/manual 提示",
+        "consume": "无人接单",
+        "verdict": "在进总线前就被分流为只展示",
+        "evidence": "多轮巡检实发任务事件为 0"
+      },
+      "lx": 70.0,
+      "ly": 1066.0,
+      "anchor": "middle"
+    },
+    {
+      "id": "s_gmerge",
+      "x": 315.2,
+      "y": 960.0,
+      "title": "缺口去重合并",
+      "sub": "占位防重",
+      "line": "l5",
+      "status": "ok",
+      "shape": "ring",
+      "d": null,
+      "lx": 315.2,
+      "ly": 930.0,
+      "anchor": "middle"
+    },
+    {
+      "id": "s_grun",
+      "x": 694.8,
+      "y": 357.2,
+      "title": "补料角色执行",
+      "sub": "被事件叫醒",
+      "line": "l5",
+      "status": "partial",
+      "shape": "ring",
+      "d": null,
+      "lx": 694.8,
+      "ly": 393.2,
+      "anchor": "middle"
+    },
+    {
+      "id": "s_fake",
+      "x": 924.0,
+      "y": 533.5,
+      "title": "假核销闸",
+      "sub": "按交付核销（已修）",
+      "line": "l5",
+      "status": "partial",
+      "shape": "ring",
+      "d": {
+        "from": "补料任务产物",
+        "who": "宽松验收器",
+        "produce": "部分交付也标 consumed 并发完成事件",
+        "consume": "巡检下轮重派",
+        "verdict": "假闭环空转核心",
+        "evidence": "同一目标文档重写 7 次，所缺输入 0 行（虚构示例口径）"
+      },
+      "lx": 950.0,
+      "ly": 537.5,
+      "anchor": "start"
+    },
+    {
+      "id": "s_gend",
+      "x": 960.0,
+      "y": 644.8,
+      "title": "转换后再派",
+      "sub": "缺新产物",
+      "line": "l5",
+      "status": "partial",
+      "shape": "ring",
+      "d": null,
+      "lx": 960.0,
+      "ly": 680.8,
+      "anchor": "middle"
+    }
+  ],
+  "tracks": [
+    {
+      "id": "t1a",
+      "line": "l1",
+      "kind": "solid",
+      "pts": [
+        [
+          90,
+          160
+        ],
+        [
+          230,
+          160
+        ]
+      ]
+    },
+    {
+      "id": "t1b",
+      "line": "l1",
+      "kind": "solid",
+      "pts": [
+        [
+          230,
+          160
+        ],
+        [
+          330,
+          250
+        ],
+        [
+          600,
+          250
+        ]
+      ]
+    },
+    {
+      "id": "t1c",
+      "line": "l1",
+      "kind": "solid",
+      "pts": [
+        [
+          640,
+          285
+        ],
+        [
+          760,
+          340
+        ],
+        [
+          1080,
+          340
+        ]
+      ]
+    },
+    {
+      "id": "t1d",
+      "line": "l1",
+      "kind": "solid",
+      "pts": [
+        [
+          150,
+          160
+        ],
+        [
+          210,
+          80
+        ],
+        [
+          330,
+          80
+        ]
+      ],
+      "label": null,
+      "lx": 166.0,
+      "ly": 96.0
+    },
+    {
+      "id": "t2a",
+      "line": "l2",
+      "kind": "solid",
+      "pts": [
+        [
+          100,
+          420
+        ],
+        [
+          360,
+          420
+        ],
+        [
+          360,
+          580
+        ]
+      ]
+    },
+    {
+      "id": "t2b",
+      "line": "l2",
+      "kind": "solid",
+      "pts": [
+        [
+          360,
+          580
+        ],
+        [
+          540,
+          560
+        ],
+        [
+          1080,
+          520
+        ]
+      ],
+      "label": null,
+      "gate": [
+        690,
+        556
+      ],
+      "lx": 450.0,
+      "ly": 596.0
+    },
+    {
+      "id": "t2c",
+      "line": "l2",
+      "kind": "fake",
+      "pts": [
+        [
+          1080,
+          520
+        ],
+        [
+          960,
+          640
+        ]
+      ]
+    },
+    {
+      "id": "t2d",
+      "line": "l2",
+      "kind": "dashed",
+      "pts": [
+        [
+          960,
+          640
+        ],
+        [
+          1030,
+          700
+        ]
+      ]
+    },
+    {
+      "id": "t2e",
+      "line": "l2",
+      "kind": "solid",
+      "pts": [
+        [
+          1080,
+          520
+        ],
+        [
+          1260,
+          420
+        ],
+        [
+          1400,
+          400
+        ]
+      ],
+      "label": null,
+      "lx": 1184.0,
+      "ly": 446.0
+    },
+    {
+      "id": "t3a",
+      "line": "l3",
+      "kind": "solid",
+      "pts": [
+        [
+          90,
+          790
+        ],
+        [
+          280,
+          790
+        ],
+        [
+          760,
+          790
+        ],
+        [
+          760,
+          900
+        ]
+      ]
+    },
+    {
+      "id": "t3b",
+      "line": "l3",
+      "kind": "dashed",
+      "pts": [
+        [
+          520,
+          790
+        ],
+        [
+          520,
+          690
+        ]
+      ]
+    },
+    {
+      "id": "t4a",
+      "line": "l4",
+      "kind": "solid",
+      "pts": [
+        [
+          500,
+          150
+        ],
+        [
+          600,
+          240
+        ]
+      ],
+      "label": null,
+      "lx": 564.0,
+      "ly": 171.0
+    },
+    {
+      "id": "t4b",
+      "line": "l4",
+      "kind": "solid",
+      "pts": [
+        [
+          640,
+          265
+        ],
+        [
+          780,
+          180
+        ]
+      ],
+      "label": null,
+      "lx": 696.0,
+      "ly": 198.5
+    },
+    {
+      "id": "t4c",
+      "line": "l4",
+      "kind": "solid",
+      "pts": [
+        [
+          780,
+          180
+        ],
+        [
+          980,
+          110
+        ]
+      ],
+      "label": null,
+      "lx": 798.0,
+      "ly": 156.3
+    },
+    {
+      "id": "t4d",
+      "line": "l4",
+      "kind": "solid",
+      "pts": [
+        [
+          980,
+          110
+        ],
+        [
+          1190,
+          110
+        ]
+      ],
+      "label": null,
+      "lx": 1085.0,
+      "ly": 86.0
+    },
+    {
+      "id": "t4e",
+      "line": "l4",
+      "kind": "solid",
+      "pts": [
+        [
+          1190,
+          110
+        ],
+        [
+          1270,
+          210
+        ],
+        [
+          1270,
+          430
+        ],
+        [
+          1080,
+          520
+        ]
+      ],
+      "label": null,
+      "lx": 1203.0,
+      "ly": 116.1
+    },
+    {
+      "id": "t5a",
+      "line": "l5",
+      "kind": "broken",
+      "pts": [
+        [
+          140,
+          960
+        ],
+        [
+          70,
+          1030
+        ]
+      ]
+    },
+    {
+      "id": "t5b",
+      "line": "l5",
+      "kind": "solid",
+      "pts": [
+        [
+          200,
+          960
+        ],
+        [
+          360,
+          960
+        ],
+        [
+          540,
+          960
+        ],
+        [
+          540,
+          330
+        ],
+        [
+          585,
+          310
+        ]
+      ],
+      "label": "gap.task（白名单放行）",
+      "lx": 193.9,
+      "ly": 948.6
+    },
+    {
+      "id": "t5c",
+      "line": "l5",
+      "kind": "solid",
+      "pts": [
+        [
+          615,
+          305
+        ],
+        [
+          760,
+          400
+        ],
+        [
+          880,
+          440
+        ]
+      ]
+    },
+    {
+      "id": "t5d",
+      "line": "l5",
+      "kind": "fake",
+      "pts": [
+        [
+          880,
+          440
+        ],
+        [
+          960,
+          610
+        ]
+      ],
+      "label": "补料回执",
+      "lx": 920.0,
+      "ly": 501.0
+    },
+    {
+      "id": "t5e",
+      "line": "l5",
+      "kind": "fake",
+      "pts": [
+        [
+          960,
+          610
+        ],
+        [
+          960,
+          900
+        ],
+        [
+          200,
+          1060
+        ],
+        [
+          200,
+          980
+        ]
+      ],
+      "label": "↺ 假核销空转环：只交说明也销账，缺口下轮重派",
+      "lx": 960.0,
+      "ly": 731.0
+    }
+  ],
+  "breaks": [
+    {
+      "id": "F01",
+      "title": "已修复：白名单补齐后回执事件全部进总线",
+      "severity": "OK",
+      "desc": "所有脚本回执事件均落在对应规则 emits.types 中，无静默丢弃。",
+      "evidence": "check_wiring.py 返回 ok: true，运行拒绝记录为 0。",
+      "target_type": "hub",
+      "target_id": "hub_bus"
+    },
+    {
+      "id": "F02",
+      "title": "已修复：确定性脚本桥接提案草稿与候选池",
+      "severity": "OK",
+      "desc": "合格池外提案自动幂等写入优先候选池，不再依赖模型手抄。",
+      "evidence": "入池桥段为实线，重复运行不产生重复池记录。",
+      "target_type": "st",
+      "target_id": "s_bridge"
+    },
+    {
+      "id": "F03",
+      "title": "已修复：按缺口全覆盖验收后才允许核销",
+      "severity": "OK",
+      "desc": "派单每一项缺口都交付合格产物才标 consumed，未交齐记 partial。",
+      "evidence": "琥珀假闭环大环消除，改走正常完成接力。",
+      "target_type": "st",
+      "target_id": "s_fake"
+    }
+  ],
+  "rejection_marker": "没有写可以发",
+  "rules": [
+    {
+      "name": "ticket-intake-sync",
+      "schedule": "0 8 * * *",
+      "listen": [],
+      "emits": [
+        "ticket.info.requested"
+      ],
+      "script_events": [
+        "ticket.info.requested"
+      ]
+    },
+    {
+      "name": "ticket-info-enrich",
+      "listen": [
+        "ticket.info.requested"
+      ],
+      "emits": [],
+      "script_events": []
+    },
+    {
+      "name": "ticket-diagnose",
+      "schedule": "15 8 * * *",
+      "listen": [],
+      "emits": [
+        "ticket.diagnosed"
+      ],
+      "script_events": [
+        "ticket.diagnosed"
+      ]
+    },
+    {
+      "name": "dispatch-weekly-packet",
+      "schedule": "0 8 * * 0",
+      "listen": [],
+      "emits": [
+        "weekly.packet.ready"
+      ],
+      "script_events": [
+        "weekly.packet.ready"
+      ]
+    },
+    {
+      "name": "dispatch-weekly-a",
+      "listen": [
+        "weekly.packet.ready"
+      ],
+      "emits": [
+        "weekly.roleA.done"
+      ],
+      "script_events": [
+        "weekly.roleA.done"
+      ]
+    },
+    {
+      "name": "dispatch-weekly-b",
+      "listen": [
+        "weekly.roleA.done"
+      ],
+      "emits": [
+        "weekly.roleB.done"
+      ],
+      "script_events": [
+        "weekly.roleB.done"
+      ]
+    },
+    {
+      "name": "dispatch-weekly-close",
+      "listen": [
+        "weekly.roleB.done"
+      ],
+      "emits": [
+        "pool.updated"
+      ],
+      "script_events": [
+        "pool.updated"
+      ]
+    },
+    {
+      "name": "gap-patrol",
+      "schedule": "*/30 9-18 * * *",
+      "listen": [],
+      "emits": [
+        "gap.task"
+      ],
+      "script_events": [
+        "gap.task"
+      ]
+    },
+    {
+      "name": "gap-worker",
+      "listen": [
+        "gap.task"
+      ],
+      "emits": [
+        "gap.done"
+      ],
+      "script_events": [
+        "gap.done"
+      ]
+    },
+    {
+      "name": "owner-cmd-parse",
+      "listen": [
+        "owner.ticket.cmd"
+      ],
+      "emits": [
+        "owner.ticket.reply"
+      ],
+      "script_events": [
+        "owner.ticket.reply"
+      ]
+    }
+  ],
+  "external_sources": [
+    "owner.ticket.cmd"
+  ],
+  "targets": [
+    {
+      "name": "周期复盘写入优先池",
+      "event": "pool.updated"
+    },
+    {
+      "name": "周期复盘第一棒规则",
+      "rule": "dispatch-weekly-a"
+    },
+    {
+      "name": "正常分派事件可达（对照组）",
+      "event": "ticket.diagnosed"
+    },
+    {
+      "name": "主人指令回执可达（对照组）",
+      "event": "owner.ticket.reply"
+    }
+  ],
+  "run_rejections": []
+}
