@@ -1,0 +1,6 @@
+interface:
+  display_name: "Runtime Metro Map"
+  short_description: "用自然地铁图审查运行时断线、事件白名单拦截与假闭环"
+  default_prompt: "请用 runtime-metro-map 技能只读审查我的调度规则、事件总线和角色交接，画出自然地铁图并找出从自动源到不了的断点与假闭环。"
+policy:
+  allow_implicit_invocation: true
